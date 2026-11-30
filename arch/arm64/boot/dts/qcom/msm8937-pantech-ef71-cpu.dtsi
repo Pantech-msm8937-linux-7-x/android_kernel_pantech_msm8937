@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * EF71 CPU frequency tables (an overclock to 1.4016 GHz on both
- * clusters) and the APC rail the CPUs scale on.
+ * EF71 CPU frequency tables (an overclock to 1.44 GHz and 1.4208 GHz on
+ * the clusters) and the APC rail the CPUs scale on.
  *
  * Copyright (c) 2026, hiru <rlawoehd187@naver.com>
  */
@@ -62,12 +62,21 @@
 		opp-hz = /bits/ 64 <1401600000>;
 		opp-microvolt = <1320000 1320000 1350000>;
 	};
+	/*
+	 * A step more at the same voltage: through a minute of the checksum
+	 * load on all cores. The PLL runs past it, the voltage does not:
+	 * 1.4784 GHz failed at 1.35 V, the most of the rail.
+	 */
+	opp-1440000000 {
+		opp-hz = /bits/ 64 <1440000000>;
+		opp-microvolt = <1320000 1320000 1350000>;
+	};
 };
 
 &cpu_opp_table_c1 {
 	/*
-	 * Ten steps from 595.2 MHz to 1.4016 GHz, which the cluster does not go
-	 * past whatever the PLL runs at (speed bin 0).
+	 * Ten steps from 595.2 MHz to 1.4016 GHz, past which the PLL runs its
+	 * fraction alone (speed bin 0), and 1.4208 GHz.
 	 */
 	/delete-node/ opp-960000000;
 	/delete-node/ opp-1094400000;
@@ -116,6 +125,14 @@
 		opp-hz = /bits/ 64 <1401600000>;
 		opp-microvolt = <1225000 1225000 1350000>;
 	};
+	/*
+	 * The PLL runs L 73 and its fraction at most (qcom,max-l): 1.4208
+	 * GHz, through a minute and a half of the checksum load at 1.25 V.
+	 */
+	opp-1420800000 {
+		opp-hz = /bits/ 64 <1420800000>;
+		opp-microvolt = <1250000 1250000 1350000>;
+	};
 };
 
 &pll_opp_table_c0 {
@@ -162,6 +179,10 @@
 
 	opp-1401600000 {
 		opp-hz = /bits/ 64 <1401600000>;
+	};
+
+	opp-1440000000 {
+		opp-hz = /bits/ 64 <1440000000>;
 	};
 };
 
@@ -212,6 +233,15 @@
 	opp-1401600000 {
 		opp-hz = /bits/ 64 <1401600000>;
 	};
+
+	opp-1420800000 {
+		opp-hz = /bits/ 64 <1420800000>;
+	};
+};
+
+/* L 73 the most of its fuses, see qcom,max-l */
+&a53pll_c1 {
+	qcom,max-l = <73>;
 };
 
 /* The APC rail, which cpufreq raises for the overclocked frequencies */
