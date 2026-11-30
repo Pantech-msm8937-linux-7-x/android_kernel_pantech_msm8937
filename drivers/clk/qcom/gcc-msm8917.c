@@ -188,7 +188,7 @@ static const struct pll_vco gpll3_p_vco[] = {
 };
 
 static const struct pll_vco gpll3_p_vco_msm8937[] = {
-	{ 525000000, 1066000000, 0 },
+	{ 525000000, 1140000000, 0 },
 };
 
 static struct alpha_pll_config gpll3_early_config = {
@@ -1060,6 +1060,8 @@ static const struct freq_tbl ftbl_gfx3d_clk_src_msm8937[] = {
 	 * GPU above the 450 MHz of the stock kernel
 	 */
 	F(525000000, P_GPLL3, 1, 0, 0),
+	/* GPLL3 at 1140 MHz, past the 1066 MHz of the VCO of MSM8937 */
+	F(570000000, P_GPLL3, 1, 0, 0),
 	{ }
 };
 
