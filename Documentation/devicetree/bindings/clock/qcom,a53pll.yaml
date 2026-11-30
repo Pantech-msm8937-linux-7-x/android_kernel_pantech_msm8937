@@ -42,6 +42,13 @@ properties:
 
   operating-points-v2: true
 
+  qcom,max-l:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      The largest L the fuses let the PLL run at. The PLL runs a larger L
+      at this one; the rates up to one L above it are this L and an M/N
+      fraction of up to one.
+
   opp-table:
     type: object
 

@@ -41,9 +41,18 @@ static struct pll_freq_tbl *qcom_a53pll_get_freq_tbl(struct device *dev)
 	unsigned long xo_freq;
 	unsigned long freq;
 	struct clk *xo_clk;
+	u32 max_l = 0;
 	int count;
 	int ret;
-	int i;
+	int i, j;
+
+	/*
+	 * The PLL of the big cluster of MSM8937 runs any L above the one of
+	 * its fuses at that one (L 78 runs at L 73, at 1.4016 GHz), the
+	 * fraction of M/N past it all the same, up to one: the rates up to
+	 * one L past it are that L and a fraction.
+	 */
+	of_property_read_u32(dev->of_node, "qcom,max-l", &max_l);
 
 	xo_clk = devm_clk_get(dev, "xo");
 	if (IS_ERR(xo_clk))
@@ -63,22 +72,33 @@ static struct pll_freq_tbl *qcom_a53pll_get_freq_tbl(struct device *dev)
 	if (!freq_tbl)
 		return NULL;
 
-	for (i = 0, freq = 0; i < count; i++, freq++) {
+	for (i = 0, j = 0, freq = 0; i < count; i++, freq++) {
 		struct dev_pm_opp *opp;
+		unsigned long l;
 
 		opp = dev_pm_opp_find_freq_ceil(dev, &freq);
 		if (IS_ERR(opp))
 			return NULL;
+		dev_pm_opp_put(opp);
 
 		/* Skip the freq that is not divisible */
 		if (freq % xo_freq)
 			continue;
 
-		freq_tbl[i].freq = freq;
-		freq_tbl[i].l = freq / xo_freq;
-		freq_tbl[i].n = 1;
-
-		dev_pm_opp_put(opp);
+		l = freq / xo_freq;
+		if (max_l && l > max_l) {
+			/* the L of the fuses and a fraction of one */
+			if (l > max_l + 1)
+				continue;
+			freq_tbl[j].l = max_l;
+			freq_tbl[j].m = 1;
+			freq_tbl[j].n = 1;
+		} else {
+			freq_tbl[j].l = l;
+			freq_tbl[j].n = 1;
+		}
+		freq_tbl[j].freq = freq;
+		j++;
 	}
 
 	return freq_tbl;
@@ -128,6 +148,10 @@ static int qcom_a53pll_probe(struct platform_device *pdev)
 			regmap_write(regmap, 0x14, 0x4c015765);
 		}
 	}
+
+	/* the M/N fraction, for the rates past the L of the fuses */
+	if (of_property_present(np, "qcom,max-l"))
+		regmap_update_bits(regmap, 0x10, BIT(24), BIT(24));
 
 	pll->freq_tbl = qcom_a53pll_get_freq_tbl(dev);
 	if (!pll->freq_tbl) {
