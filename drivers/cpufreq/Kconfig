@@ -222,6 +222,21 @@ config CPU_INPUT_BOOST_MS
 	depends on CPU_INPUT_BOOST
 	default 100
 
+config CPU_INPUT_BOOST_DEVFREQ
+	string "A devfreq device boosted too, as device:kHz"
+	depends on CPU_INPUT_BOOST
+	default ""
+	help
+	  The platform device of a devfreq device (the GPU, as
+	  "1c00000.gpu:525000") whose minimum frequency is raised on input as
+	  well, through its PM QoS. What a touch has the GPU draw comes in
+	  bursts, which its governor only sees a polling interval later.
+
+config CPU_INPUT_BOOST_DEVFREQ_MS
+	int "How long the boost of the devfreq device lasts, in ms"
+	depends on CPU_INPUT_BOOST
+	default 500
+
 config CPUFREQ_DT
 	tristate "Generic DT based cpufreq driver"
 	depends on HAVE_CLK && OF
