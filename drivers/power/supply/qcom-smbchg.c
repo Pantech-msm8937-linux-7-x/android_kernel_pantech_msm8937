@@ -1152,8 +1152,8 @@ static irqreturn_t smbchg_handle_batt_presence(int irq, void *data)
 }
 
 /*
- * Source detection, and the input going under or over voltage, which a
- * removal of the cable shows as: woken up by it, stay up for the detection.
+ * Source detection, and the input going over voltage: woken up by it, stay
+ * up for the detection.
  */
 static irqreturn_t smbchg_handle_usb_source_detect(int irq, void *data)
 {
@@ -1162,6 +1162,21 @@ static irqreturn_t smbchg_handle_usb_source_detect(int irq, void *data)
 	pm_wakeup_event(chip->dev, 500);
 	schedule_delayed_work(&chip->detect_work, msecs_to_jiffies(20));
 	power_supply_changed(chip->usb_psy);
+
+	return IRQ_HANDLED;
+}
+
+/*
+ * The input going under voltage, as on a removal of the cable: the source
+ * detection reports the removal itself, as in the vendor driver. A port
+ * that cannot hold up the current drawn raises this one tens of times a
+ * second: only wake up for it.
+ */
+static irqreturn_t smbchg_handle_usbin_uv(int irq, void *data)
+{
+	struct smbchg_chip *chip = data;
+
+	pm_wakeup_event(chip->dev, 500);
 
 	return IRQ_HANDLED;
 }
@@ -1339,7 +1354,7 @@ const struct smbchg_irq smbchg_irqs[] = {
 	{ "batt-low", NULL },
 	{ "batt-missing", smbchg_handle_batt_presence, true },
 	{ "batt-term-missing", NULL },
-	{ "usbin-uv", smbchg_handle_usb_source_detect, true },
+	{ "usbin-uv", smbchg_handle_usbin_uv, true },
 	{ "usbin-ov", smbchg_handle_usb_source_detect, true },
 	{ "usbin-src-det", smbchg_handle_usb_source_detect, true },
 	{ "usbid-change", smbchg_handle_usbid_change, true },
