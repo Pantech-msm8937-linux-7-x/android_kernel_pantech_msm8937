@@ -43,11 +43,23 @@
 
 /*
  * Off-mode charging, which the Pantech driver read from the boot mode in
- * smem: given as a parameter when the driver is loaded for the charger.
+ * smem: the boot mode the bootloader passes, or a parameter when the driver
+ * is loaded as a module for the charger.
  */
 static bool offline_charger;
 module_param(offline_charger, bool, 0444);
 MODULE_PARM_DESC(offline_charger, "Off-mode charging: dim the indicator red");
+
+#ifndef MODULE
+static int __init lp5523_boot_mode(char *mode)
+{
+	if (!strcmp(mode, "charger"))
+		offline_charger = true;
+	/* Leave the boot mode to the rest of the boot too */
+	return 0;
+}
+__setup("androidboot.mode=", lp5523_boot_mode);
+#endif
 #include <linux/timer.h>
 #include <linux/time.h>
 #endif
