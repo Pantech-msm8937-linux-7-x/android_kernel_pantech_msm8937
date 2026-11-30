@@ -32,6 +32,20 @@
 		opp-peak-kBps = <7372800>;
 		required-opps = <&rpmpd_opp_turbo>;
 	};
+
+	/*
+	 * And 570 MHz, at the same voltage again, the most the GPU of the
+	 * EF71 draws right at: 50 checked fill runs and the 2D texture
+	 * filtering formats of dEQP had no error at 570 MHz, fresh or after
+	 * minutes at 598 MHz; at 575 MHz a fourth of the runs went wrong once
+	 * warm, at 598 and 600 MHz all of them (as no hang: wrong pixels).
+	 */
+	opp-570000000 {
+		opp-hz = /bits/ 64 <570000000>;
+		opp-supported-hw = <0xff>;
+		opp-peak-kBps = <7372800>;
+		required-opps = <&rpmpd_opp_turbo>;
+	};
 };
 
 &mdss {
