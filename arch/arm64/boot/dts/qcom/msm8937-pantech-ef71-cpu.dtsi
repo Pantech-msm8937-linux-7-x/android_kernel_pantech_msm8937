@@ -63,13 +63,14 @@
 		opp-microvolt = <1320000 1320000 1350000>;
 	};
 	/*
-	 * A step more at the same voltage: through a minute of the checksum
-	 * load on all cores. The PLL runs past it, the voltage does not:
-	 * 1.4784 GHz failed at 1.35 V, the most of the rail.
+	 * A step more at the most of the rail: at 1.32 V one EF71S made a few
+	 * errors a minute under a memory test on all cores with both clusters
+	 * at their top rates, and went down; at 1.35 V none. The PLL runs
+	 * past it, the voltage does not: 1.4784 GHz failed at 1.35 V.
 	 */
 	opp-1440000000 {
 		opp-hz = /bits/ 64 <1440000000>;
-		opp-microvolt = <1320000 1320000 1350000>;
+		opp-microvolt = <1350000 1350000 1350000>;
 	};
 };
 
@@ -127,11 +128,13 @@
 	};
 	/*
 	 * The PLL runs L 73 and its fraction at most (qcom,max-l): 1.4208
-	 * GHz, through a minute and a half of the checksum load at 1.25 V.
+	 * GHz. It went through a minute and a half of the checksum load at
+	 * 1.25 V, but the memory test that failed the top rates of one EF71S
+	 * at 1.32 V passed only at 1.35 V, the most of the rail.
 	 */
 	opp-1420800000 {
 		opp-hz = /bits/ 64 <1420800000>;
-		opp-microvolt = <1250000 1250000 1350000>;
+		opp-microvolt = <1350000 1350000 1350000>;
 	};
 };
 
