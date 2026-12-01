@@ -842,12 +842,20 @@ static int mdp5_setup_interconnect(struct platform_device *pdev)
 		return 0;
 	}
 
-	icc_set_bw(path0, 0, MBps_to_icc(6400));
+	/*
+	 * The peak bandwidth the display holds while on: 6400 MB/s, or what
+	 * the board gives (in kB/s), for the DDR it keeps the memory at.
+	 */
+	u32 peak_kbps = 6400000;
+
+	of_property_read_u32(pdev->dev.of_node, "qcom,mdp-peak-kbps", &peak_kbps);
+
+	icc_set_bw(path0, 0, kBps_to_icc(peak_kbps));
 
 	if (!IS_ERR_OR_NULL(path1))
-		icc_set_bw(path1, 0, MBps_to_icc(6400));
+		icc_set_bw(path1, 0, kBps_to_icc(peak_kbps));
 	if (!IS_ERR_OR_NULL(path_rot))
-		icc_set_bw(path_rot, 0, MBps_to_icc(6400));
+		icc_set_bw(path_rot, 0, kBps_to_icc(peak_kbps));
 
 	mdp5_icc_paths[0] = path0;
 	mdp5_icc_paths[1] = path1;

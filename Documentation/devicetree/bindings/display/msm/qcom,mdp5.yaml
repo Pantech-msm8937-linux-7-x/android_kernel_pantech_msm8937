@@ -84,6 +84,12 @@ properties:
       - const: mdp1-mem
       - const: rotator-mem
 
+  qcom,mdp-peak-kbps:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    description:
+      The peak bandwidth in kB/s the display requests on its paths to the
+      memory while on, for the memory clock it keeps; 6400000 when absent.
+
   iommus:
     items:
       - description: apps SMMU with the Stream-ID mask for Hard-Fail port0
