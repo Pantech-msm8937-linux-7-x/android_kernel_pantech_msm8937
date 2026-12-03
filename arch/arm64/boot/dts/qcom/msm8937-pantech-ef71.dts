@@ -120,6 +120,27 @@
 	};
 };
 
+/*
+ * Shut down at 90 C rather than 85 C of the sensors off the CPUs and the GPU:
+ * under a long GPU load (3DMark Sling Shot Extreme) the always-on one passes
+ * 85 C before the run ends.  msm-4.19 shut down at none of them.
+ */
+&aoss_alert0 {
+	temperature = <90000>;
+};
+
+&camera_alert0 {
+	temperature = <90000>;
+};
+
+&mdm_core_alert0 {
+	temperature = <90000>;
+};
+
+&q6_alert0 {
+	temperature = <90000>;
+};
+
 &mba_mem {
 	status = "okay";
 };
