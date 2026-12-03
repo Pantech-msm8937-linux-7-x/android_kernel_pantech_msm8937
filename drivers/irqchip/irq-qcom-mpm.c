@@ -89,6 +89,7 @@ struct qcom_mpm_priv {
 	void __iomem *timer_frame;
 	int irq;
 	int rpm_irq;
+	bool rpm_irq_held;
 	struct mpm_gic_map *maps;
 	unsigned int map_cnt;
 	unsigned int reg_stride;
@@ -352,7 +353,12 @@ static int mpm_pd_power_off(struct generic_pm_domain *genpd)
 	 */
 	cpumask = cpumask_of(smp_processor_id());
 	if (priv->rpm_irq > 0) {
-		disable_irq_nosync(priv->rpm_irq);
+		/* Never hold it off twice: it would stay off once back */
+		if (!WARN_ONCE(priv->rpm_irq_held,
+			       "MPM powered off twice\n")) {
+			disable_irq_nosync(priv->rpm_irq);
+			priv->rpm_irq_held = true;
+		}
 		irq_set_affinity(priv->rpm_irq, cpumask);
 	}
 	irq_set_affinity(priv->irq, cpumask);
@@ -369,8 +375,10 @@ static int mpm_pd_power_off(struct generic_pm_domain *genpd)
 		}
 	}
 
-	if (ret && priv->rpm_irq > 0)
+	if (ret && priv->rpm_irq_held) {
+		priv->rpm_irq_held = false;
 		enable_irq(priv->rpm_irq);
+	}
 
 	return ret;
 }
@@ -380,8 +388,12 @@ static int mpm_pd_power_on(struct generic_pm_domain *genpd)
 	struct qcom_mpm_priv *priv = container_of(genpd, struct qcom_mpm_priv,
 						  genpd);
 
-	if (priv->rpm_irq > 0)
+	if (priv->rpm_irq_held) {
+		priv->rpm_irq_held = false;
 		enable_irq(priv->rpm_irq);
+	} else if (priv->rpm_irq > 0) {
+		pr_warn_once("MPM powered on without being powered off\n");
+	}
 
 	return 0;
 }
