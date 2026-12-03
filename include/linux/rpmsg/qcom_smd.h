@@ -6,12 +6,14 @@
 #include <linux/device.h>
 
 struct qcom_smd_edge;
+struct rpmsg_endpoint;
 
 #if IS_ENABLED(CONFIG_RPMSG_QCOM_SMD)
 
 struct qcom_smd_edge *qcom_smd_register_edge(struct device *parent,
 					     struct device_node *node);
 void qcom_smd_unregister_edge(struct qcom_smd_edge *edge);
+void qcom_smd_report_stall(struct rpmsg_endpoint *ept);
 
 #else
 
@@ -23,6 +25,10 @@ qcom_smd_register_edge(struct device *parent,
 }
 
 static inline void qcom_smd_unregister_edge(struct qcom_smd_edge *edge)
+{
+}
+
+static inline void qcom_smd_report_stall(struct rpmsg_endpoint *ept)
 {
 }
 

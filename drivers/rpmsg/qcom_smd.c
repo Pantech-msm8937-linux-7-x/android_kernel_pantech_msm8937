@@ -6,6 +6,8 @@
 
 #include <linux/interrupt.h>
 #include <linux/io.h>
+#include <linux/irq.h>
+#include <linux/irqdesc.h>
 #include <linux/mailbox_client.h>
 #include <linux/mfd/syscon.h>
 #include <linux/module.h>
@@ -676,6 +678,52 @@ static irqreturn_t qcom_smd_edge_intr(int irq, void *data)
 
 	return IRQ_HANDLED;
 }
+
+/**
+ * qcom_smd_report_stall() - report a channel the remote does not answer on
+ * @ept:	endpoint of the channel
+ *
+ * Tell the state of the edge interrupt and of both fifos, then take in what
+ * the remote has sent as if the interrupt had come, so that a lost interrupt
+ * shows and does not stall the channel for good.
+ */
+void qcom_smd_report_stall(struct rpmsg_endpoint *ept)
+{
+	struct qcom_smd_channel *channel;
+	struct qcom_smd_edge *edge;
+	struct irq_data *d;
+	struct irq_desc *desc;
+	bool pending = false;
+	unsigned long flags;
+
+	/* The endpoint may be on another transport, such as GLINK */
+	if (!ept || ept->ops != &qcom_smd_endpoint_ops)
+		return;
+
+	channel = to_smd_endpoint(ept)->qsch;
+	edge = channel->edge;
+	d = irq_get_irq_data(edge->irq);
+	desc = irq_to_desc(edge->irq);
+
+	irq_get_irqchip_state(edge->irq, IRQCHIP_STATE_PENDING, &pending);
+
+	dev_err(&edge->dev,
+		"%s stalled: irq %d depth %u disabled %d masked %d pending %d cpu %u, tx %u/%u, rx %u/%u (%zu), remote state %u\n",
+		channel->name, edge->irq, desc ? desc->depth : 0,
+		d ? irqd_irq_disabled(d) : -1, d ? irqd_irq_masked(d) : -1,
+		pending, d ? cpumask_first(irq_data_get_effective_affinity_mask(d)) : 0,
+		GET_TX_CHANNEL_INFO(channel, head),
+		GET_TX_CHANNEL_INFO(channel, tail),
+		GET_RX_CHANNEL_INFO(channel, head),
+		GET_RX_CHANNEL_INFO(channel, tail),
+		qcom_smd_channel_get_rx_avail(channel),
+		GET_RX_CHANNEL_INFO(channel, state));
+
+	local_irq_save(flags);
+	qcom_smd_edge_intr(edge->irq, edge);
+	local_irq_restore(flags);
+}
+EXPORT_SYMBOL_GPL(qcom_smd_report_stall);
 
 /*
  * Calculate how much space is available in the tx fifo.

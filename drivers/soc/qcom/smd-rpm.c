@@ -12,6 +12,7 @@
 #include <linux/slab.h>
 
 #include <linux/rpmsg.h>
+#include <linux/rpmsg/qcom_smd.h>
 #include <linux/soc/qcom/smd-rpm.h>
 
 #define RPM_REQUEST_TIMEOUT     (5 * HZ)
@@ -132,6 +133,15 @@ int qcom_rpm_smd_write(struct qcom_smd_rpm *rpm,
 		goto out;
 
 	left = wait_for_completion_timeout(&rpm->ack, RPM_REQUEST_TIMEOUT);
+	if (!left) {
+		/* Tell why, and take the answer in if only its interrupt got lost */
+		dev_err(rpm->dev, "request %u (type %#x id %u) timed out\n",
+			msg_id - 1, type, id);
+		qcom_smd_report_stall(rpm->rpm_channel);
+		left = wait_for_completion_timeout(&rpm->ack, HZ / 10);
+		if (left)
+			dev_err(rpm->dev, "answer taken without its interrupt\n");
+	}
 	if (!left)
 		ret = -ETIMEDOUT;
 	else
