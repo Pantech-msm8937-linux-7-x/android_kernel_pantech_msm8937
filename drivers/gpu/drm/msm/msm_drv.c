@@ -54,6 +54,10 @@ static bool modeset = true;
 MODULE_PARM_DESC(modeset, "Use kernel modesetting [KMS] (1=on (default), 0=disable)");
 module_param(modeset, bool, 0600);
 
+static bool gem_huge = true;
+MODULE_PARM_DESC(gem_huge, "Back GEM objects with large folios where they fit (1=on (default), 0=off)");
+module_param(gem_huge, bool, 0400);
+
 static bool separate_gpu_kms;
 MODULE_PARM_DESC(separate_gpu_kms, "Use separate DRM device for the GPU (0=single DRM device for both GPU and display (default), 1=two DRM devices)");
 module_param(separate_gpu_kms, bool, 0400);
@@ -148,6 +152,19 @@ static int msm_drm_init(struct device *dev, const struct drm_driver *drv,
 	}
 
 	dma_set_max_seg_size(dev, UINT_MAX);
+
+	/*
+	 * The pages of an object are all allocated when it is first pinned or
+	 * faulted.  One folio of 4K at a time, a render target of 19 MiB took
+	 * 40 ms of the submit of a frame on a msm8937.  Take them from a tmpfs
+	 * of our own that gives folios as large as fit within the object, and
+	 * as the free memory has.
+	 */
+	if (IS_ENABLED(CONFIG_TRANSPARENT_HUGEPAGE) && gem_huge) {
+		ret = drm_gem_huge_mnt_create(ddev, "within_size");
+		if (ret)
+			drm_warn(ddev, "no large folios for GEM objects (%d)\n", ret);
+	}
 
 	/* Bind all our sub-components: */
 	if (gpu_ops)
