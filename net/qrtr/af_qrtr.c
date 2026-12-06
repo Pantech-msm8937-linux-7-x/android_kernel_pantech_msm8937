@@ -5,6 +5,7 @@
  */
 #include <linux/module.h>
 #include <linux/netlink.h>
+#include <linux/pm_wakeup.h>
 #include <linux/qrtr.h>
 #include <linux/termios.h>	/* For TIOCINQ/OUTQ */
 #include <linux/spinlock.h>
@@ -101,6 +102,7 @@ static inline struct qrtr_sock *qrtr_sk(struct sock *sk)
 }
 
 static unsigned int qrtr_local_nid = 1;
+static unsigned int qrtr_wakeup_ms = CONFIG_QRTR_WAKEUP_MS;
 
 /* for node ids */
 static RADIX_TREE(qrtr_nodes, GFP_ATOMIC);
@@ -126,6 +128,10 @@ static DEFINE_XARRAY_ALLOC(qrtr_ports);
  * @rx_queue: receive queue
  * @item: list item for broadcast list
  * @say_hello: delayed work for sending hello packet
+ * @ws: wakeup source that a packet from this node reports to
+ * @ws_work: work that registers @ws
+ * @ws_nid: node ID that @ws is named after
+ * @ws_requested: @ws_work has been scheduled
  */
 struct qrtr_node {
 	struct mutex ep_lock;
@@ -142,6 +148,11 @@ struct qrtr_node {
 	struct sk_buff_head rx_queue;
 	struct list_head item;
 	struct delayed_work say_hello;
+
+	struct wakeup_source *ws;
+	struct work_struct ws_work;
+	unsigned int ws_nid;
+	bool ws_requested;
 };
 
 /**
@@ -196,6 +207,8 @@ static void __qrtr_node_release(struct kref *kref)
 	mutex_unlock(&qrtr_node_lock);
 
 	cancel_delayed_work_sync(&node->say_hello);
+	cancel_work_sync(&node->ws_work);
+	wakeup_source_unregister(node->ws);
 
 	skb_queue_purge(&node->rx_queue);
 
@@ -429,6 +442,15 @@ static struct qrtr_node *qrtr_node_lookup(unsigned int nid)
  * This is mostly useful for automatic node id assignment, based on
  * the source id in the incoming packet.
  */
+static void qrtr_ws_work(struct work_struct *work)
+{
+	struct qrtr_node *node = container_of(work, struct qrtr_node, ws_work);
+	char name[16];
+
+	snprintf(name, sizeof(name), "qrtr_%u", node->ws_nid);
+	WRITE_ONCE(node->ws, wakeup_source_register(NULL, name));
+}
+
 static void qrtr_node_assign(struct qrtr_node *node, unsigned int nid)
 {
 	unsigned long flags;
@@ -440,6 +462,16 @@ static void qrtr_node_assign(struct qrtr_node *node, unsigned int nid)
 	radix_tree_insert(&qrtr_nodes, nid, node);
 	if (node->nid == QRTR_EP_NID_AUTO)
 		WRITE_ONCE(node->nid, nid);
+	/* Only the nodes 0, 3 and 7 wake the system: the stream of sensor
+	 * samples from the other ones would keep it from ever suspending.
+	 * A packet may come in atomic context, so the wakeup source is
+	 * registered from a work.
+	 */
+	if (!node->ws_requested && (nid == 0 || nid == 3 || nid == 7)) {
+		node->ws_requested = true;
+		node->ws_nid = nid;
+		schedule_work(&node->ws_work);
+	}
 	spin_unlock_irqrestore(&qrtr_nodes_lock, flags);
 }
 
@@ -530,6 +562,8 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	if (cb->dst_port != QRTR_PORT_CTRL && cb->type != QRTR_TYPE_DATA &&
 	    cb->type != QRTR_TYPE_RESUME_TX)
 		goto err;
+
+	pm_wakeup_ws_event(READ_ONCE(node->ws), qrtr_wakeup_ms, true);
 
 	skb_put_data(skb, data + hdrlen, size);
 
@@ -700,6 +734,7 @@ int qrtr_endpoint_register(struct qrtr_endpoint *ep, unsigned int nid)
 
 	node->hello_sent = false;
 	INIT_DELAYED_WORK(&node->say_hello, qrtr_hello_work);
+	INIT_WORK(&node->ws_work, qrtr_ws_work);
 
 	xa_init(&node->qrtr_tx_flow);
 	mutex_init(&node->qrtr_tx_lock);

@@ -14,6 +14,16 @@ config QRTR
 
 if QRTR
 
+config QRTR_WAKEUP_MS
+	int "QRTR Wakeup timeout"
+	default 0
+	help
+	  The time, in milliseconds, that a packet from a remote processor
+	  keeps the system awake. A packet always wakes a suspended system;
+	  QRTR can queue it to the socket but cannot tell when the receiving
+	  process has run, so a system that goes back to sleep fast may need
+	  some time here.
+
 config QRTR_SMD
 	tristate "SMD IPC Router channels"
 	depends on RPMSG || (COMPILE_TEST && RPMSG=n)
