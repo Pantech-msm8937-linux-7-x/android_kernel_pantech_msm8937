@@ -1786,6 +1786,14 @@ static int vdec_close(struct file *file)
 
 	vdec_pm_get(inst);
 	cancel_work_sync(&inst->delayed_process_work);
+	/*
+	 * The session is released when the last buffer is cleaned up. Buffers
+	 * that were never set up, DMABUF ones that were not queued or that
+	 * failed to attach, leave none to clean up: the session stayed open
+	 * in the firmware, which has room for eight.
+	 */
+	if (!inst->buf_count && inst->state != INST_UNINIT)
+		vdec_session_release(inst);
 	venus_close_common(inst, file);
 	ida_destroy(&inst->dpb_ids);
 	vdec_pm_put(inst, false);

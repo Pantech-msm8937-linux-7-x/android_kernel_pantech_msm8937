@@ -355,6 +355,9 @@ int hfi_session_abort(struct venus_inst *inst)
 	if (ret)
 		return ret;
 
+	/* The firmware has dropped the session: it is no load, and is not released again */
+	inst->state = INST_UNINIT;
+
 	return 0;
 }
 EXPORT_SYMBOL_GPL(hfi_session_abort);
