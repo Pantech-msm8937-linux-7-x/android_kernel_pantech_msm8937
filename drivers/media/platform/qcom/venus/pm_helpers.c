@@ -487,6 +487,16 @@ vcodec_control_v3(struct venus_core *core, u32 session_type, bool enable)
 		writel(1, ctrl);
 }
 
+/*
+ * A core with a single vcodec, powered together with the core, has no decoder
+ * and encoder subcores: the wrapper has no power control registers for them,
+ * and a write there by the idle one stalls the session of the other.
+ */
+static bool vcodec_has_subcores_v3(struct venus_core *core)
+{
+	return !core->res->vcodec_pmdomains;
+}
+
 static int vdec_get_v3(struct device *dev)
 {
 	struct venus_core *core = dev_get_drvdata(dev);
@@ -499,6 +509,9 @@ static int vdec_power_v3(struct device *dev, int on)
 {
 	struct venus_core *core = dev_get_drvdata(dev);
 	int ret = 0;
+
+	if (!vcodec_has_subcores_v3(core))
+		return 0;
 
 	vcodec_control_v3(core, VIDC_SESSION_TYPE_DEC, true);
 
@@ -524,6 +537,9 @@ static int venc_power_v3(struct device *dev, int on)
 {
 	struct venus_core *core = dev_get_drvdata(dev);
 	int ret = 0;
+
+	if (!vcodec_has_subcores_v3(core))
+		return 0;
 
 	vcodec_control_v3(core, VIDC_SESSION_TYPE_ENC, true);
 
