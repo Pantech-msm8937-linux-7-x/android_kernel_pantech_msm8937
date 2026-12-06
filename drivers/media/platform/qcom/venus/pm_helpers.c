@@ -165,12 +165,21 @@ static void vcodec_clks_disable(struct venus_core *core, struct clk **clks)
 
 static u32 load_per_instance(struct venus_inst *inst)
 {
-	u32 mbs;
+	u32 mbs, mbs_max;
 
 	if (!inst || !(inst->state >= INST_INIT && inst->state < INST_STOP))
 		return 0;
 
 	mbs = (ALIGN(inst->width, 16) / 16) * (ALIGN(inst->height, 16) / 16);
+
+	/*
+	 * A decoder that has not parsed its stream yet has the size its client
+	 * asked for, which may be the largest width and the largest height at
+	 * once. No frame has more macroblocks than the firmware can take.
+	 */
+	mbs_max = mbs_per_frame_max(inst);
+	if (mbs_max)
+		mbs = min(mbs, mbs_max);
 
 	return mbs * inst->fps;
 }
